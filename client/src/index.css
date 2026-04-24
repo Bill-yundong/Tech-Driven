@@ -1,0 +1,133 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+    'Noto Color Emoji';
+  background-color: #f5f5f5;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+.app-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.app-header {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.app-header h1 {
+  color: #1890ff;
+  margin-bottom: 8px;
+}
+
+.app-header p {
+  color: #666;
+}
+
+.upload-area {
+  margin-bottom: 24px;
+}
+
+.file-list-area {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.file-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.preview-modal {
+  display: flex;
+  flex-direction: column;
+  height: 80vh;
+}
+
+.preview-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.preview-content img,
+.preview-content video {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.preview-content iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.preview-unsupported {
+  text-align: center;
+  color: #999;
+}
+
+.ant-upload-drag {
+  border: 2px dashed #1890ff !important;
+  border-radius: 8px !important;
+  transition: all 0.3s ease;
+}
+
+.ant-upload-drag:hover {
+  border-color: #40a9ff !important;
+}
+
+.ant-upload-drag .ant-upload-text {
+  color: #1890ff;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.hash-calculating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #1890ff;
+}
+
+.fast-upload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #52c41a;
+}
+
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.upload-progress .ant-progress {
+  flex: 1;
+}
+
+.chunk-info {
+  font-size: 12px;
+  color: #666;
+}

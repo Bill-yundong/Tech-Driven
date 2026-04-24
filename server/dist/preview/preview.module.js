@@ -10,11 +10,13 @@ exports.PreviewModule = void 0;
 const common_1 = require("@nestjs/common");
 const preview_controller_1 = require("./preview.controller");
 const preview_service_1 = require("./preview.service");
+const minio_module_1 = require("../minio/minio.module");
 let PreviewModule = class PreviewModule {
 };
 exports.PreviewModule = PreviewModule;
 exports.PreviewModule = PreviewModule = __decorate([
     (0, common_1.Module)({
+        imports: [minio_module_1.MinioModule],
         controllers: [preview_controller_1.PreviewController],
         providers: [preview_service_1.PreviewService],
     })

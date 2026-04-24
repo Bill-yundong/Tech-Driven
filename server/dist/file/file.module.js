@@ -10,11 +10,14 @@ exports.FileModule = void 0;
 const common_1 = require("@nestjs/common");
 const file_controller_1 = require("./file.controller");
 const file_service_1 = require("./file.service");
+const minio_module_1 = require("../minio/minio.module");
+const redis_module_1 = require("../redis/redis.module");
 let FileModule = class FileModule {
 };
 exports.FileModule = FileModule;
 exports.FileModule = FileModule = __decorate([
     (0, common_1.Module)({
+        imports: [minio_module_1.MinioModule, redis_module_1.RedisModule],
         controllers: [file_controller_1.FileController],
         providers: [file_service_1.FileService],
     })

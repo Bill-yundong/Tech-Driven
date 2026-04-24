@@ -16,17 +16,62 @@ const MinIO = require("minio");
 let MinioService = class MinioService {
     constructor(configService) {
         this.configService = configService;
+        this.isInitialized = false;
+        this.initializationPromise = null;
     }
     async onModuleInit() {
+        this.createClient();
+        this.tryInitialize().catch((err) => {
+            console.warn('⚠️ MinIO 初始连接失败，将在后续操作中自动重试:', err.message);
+            console.log('💡 提示: 请确保 MinIO 服务已启动 (默认端口: 9000)');
+        });
+    }
+    createClient() {
+        const minioPort = this.configService.get('MINIO_PORT', '9000');
+        const minioUseSSL = this.configService.get('MINIO_USE_SSL', 'false');
         this.minioClient = new MinIO.Client({
             endPoint: this.configService.get('MINIO_ENDPOINT', 'localhost'),
-            port: this.configService.get('MINIO_PORT', 9000),
-            useSSL: this.configService.get('MINIO_USE_SSL', false),
+            port: parseInt(minioPort, 10),
+            useSSL: minioUseSSL.toLowerCase() === 'true',
             accessKey: this.configService.get('MINIO_ACCESS_KEY', 'minioadmin'),
             secretKey: this.configService.get('MINIO_SECRET_KEY', 'minioadmin'),
         });
         this.bucketName = this.configService.get('MINIO_BUCKET', 'cloud-storage');
-        await this.ensureBucketExists();
+    }
+    async tryInitialize() {
+        if (this.isInitialized)
+            return;
+        if (this.initializationPromise) {
+            return this.initializationPromise;
+        }
+        this.initializationPromise = this.initializeWithRetry(5, 2000);
+        return this.initializationPromise;
+    }
+    async initializeWithRetry(maxRetries, delayMs) {
+        for (let i = 0; i < maxRetries; i++) {
+            try {
+                await this.ensureBucketExists();
+                this.isInitialized = true;
+                console.log('✅ MinIO 连接成功');
+                return;
+            }
+            catch (err) {
+                if (i === maxRetries - 1) {
+                    console.error('❌ MinIO 连接失败，已用尽重试次数');
+                    throw err;
+                }
+                console.warn(`⚠️ MinIO 连接失败，将在 ${delayMs}ms 后重试 (${i + 1}/${maxRetries}): ${err.message}`);
+                await this.delay(delayMs);
+            }
+        }
+    }
+    delay(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+    async ensureInitialized() {
+        if (!this.isInitialized) {
+            await this.tryInitialize();
+        }
     }
     async ensureBucketExists() {
         const exists = await this.minioClient.bucketExists(this.bucketName);
@@ -34,6 +79,7 @@ let MinioService = class MinioService {
             await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
             const policy = this.getPublicPolicy();
             await this.minioClient.setBucketPolicy(this.bucketName, policy);
+            console.log(`✅ MinIO Bucket 创建成功: ${this.bucketName}`);
         }
     }
     getPublicPolicy() {
@@ -50,22 +96,28 @@ let MinioService = class MinioService {
         });
     }
     async putObject(objectName, data, size, metaData) {
+        await this.ensureInitialized();
         await this.minioClient.putObject(this.bucketName, objectName, data, size, metaData);
         return objectName;
     }
     async getObject(objectName) {
+        await this.ensureInitialized();
         return this.minioClient.getObject(this.bucketName, objectName);
     }
     async getObjectUrl(objectName, expires = 604800) {
+        await this.ensureInitialized();
         return this.minioClient.presignedGetObject(this.bucketName, objectName, expires);
     }
     async removeObject(objectName) {
+        await this.ensureInitialized();
         await this.minioClient.removeObject(this.bucketName, objectName);
     }
     async statObject(objectName) {
+        await this.ensureInitialized();
         return this.minioClient.statObject(this.bucketName, objectName);
     }
     async listObjects(prefix, recursive) {
+        await this.ensureInitialized();
         const objects = [];
         const stream = this.minioClient.listObjects(this.bucketName, prefix, recursive);
         return new Promise((resolve, reject) => {
@@ -75,36 +127,42 @@ let MinioService = class MinioService {
         });
     }
     async uploadPart(objectName, partNumber, data, uploadId) {
-        return this.minioClient.composeObject([
-            {
-                Bucket: this.bucketName,
-                Object: objectName,
-            },
-        ], this.bucketName, objectName);
+        await this.ensureInitialized();
+        const partObjectName = `${objectName}.part${partNumber}`;
+        await this.minioClient.putObject(this.bucketName, partObjectName, data);
+        return partObjectName;
     }
     async createMultipartUpload(objectName) {
-        return new Promise((resolve, reject) => {
-            this.minioClient
-                .listBuckets()
-                .then(() => {
-                resolve(objectName);
-            })
-                .catch(reject);
-        });
+        return objectName;
     }
     async completeMultipartUpload(objectName, uploadId, parts) {
-        const etags = parts.map((part) => ({
-            etag: part.etag,
-            partNo: part.partNumber,
-        }));
-        const partsWithNames = parts.map((part, index) => ({
-            Bucket: this.bucketName,
-            Object: `${objectName}.part${index}`,
-        }));
-        await this.minioClient.composeObject(partsWithNames, this.bucketName, objectName);
-        for (const part of partsWithNames) {
-            await this.minioClient.removeObject(part.Bucket, part.Object);
+        await this.ensureInitialized();
+        const partNames = [];
+        for (let i = 0; i < parts.length; i++) {
+            partNames.push(`${objectName}.part${i}`);
         }
+        const chunks = [];
+        for (const partName of partNames) {
+            const stream = await this.minioClient.getObject(this.bucketName, partName);
+            const chunksFromStream = [];
+            for await (const chunk of stream) {
+                chunksFromStream.push(chunk);
+            }
+            chunks.push(Buffer.concat(chunksFromStream));
+        }
+        const combinedBuffer = Buffer.concat(chunks);
+        await this.minioClient.putObject(this.bucketName, objectName, combinedBuffer);
+        for (const partName of partNames) {
+            try {
+                await this.minioClient.removeObject(this.bucketName, partName);
+            }
+            catch (error) {
+                console.warn(`删除分片 ${partName} 失败:`, error);
+            }
+        }
+    }
+    isReady() {
+        return this.isInitialized;
     }
 };
 exports.MinioService = MinioService;

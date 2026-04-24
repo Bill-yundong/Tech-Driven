@@ -19,11 +19,11 @@ let RedisService = class RedisService {
     }
     async onModuleInit() {
         const host = this.configService.get('REDIS_HOST', 'localhost');
-        const port = this.configService.get('REDIS_PORT', 6379);
+        const portStr = this.configService.get('REDIS_PORT', '6379');
         const password = this.configService.get('REDIS_PASSWORD', '');
         this.redisClient = new ioredis_1.default({
             host,
-            port,
+            port: parseInt(portStr, 10),
             password: password || undefined,
         });
         this.redisClient.on('connect', () => {

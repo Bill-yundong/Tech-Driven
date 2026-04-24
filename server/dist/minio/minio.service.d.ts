@@ -6,8 +6,15 @@ export declare class MinioService implements OnModuleInit {
     private configService;
     private minioClient;
     private bucketName;
+    private isInitialized;
+    private initializationPromise;
     constructor(configService: ConfigService);
     onModuleInit(): Promise<void>;
+    private createClient;
+    private tryInitialize;
+    private initializeWithRetry;
+    private delay;
+    private ensureInitialized;
     private ensureBucketExists;
     private getPublicPolicy;
     putObject(objectName: string, data: Readable | Buffer | string, size?: number, metaData?: MinIO.ItemBucketMetadata): Promise<string>;
@@ -19,4 +26,5 @@ export declare class MinioService implements OnModuleInit {
     uploadPart(objectName: string, partNumber: number, data: Buffer, uploadId: string): Promise<string>;
     createMultipartUpload(objectName: string): Promise<string>;
     completeMultipartUpload(objectName: string, uploadId: string, parts: any[]): Promise<void>;
+    isReady(): boolean;
 }
